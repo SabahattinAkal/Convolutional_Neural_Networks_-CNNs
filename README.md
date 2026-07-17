@@ -1,6 +1,6 @@
 # CNN Vision Lab
 
-[![CI](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml/badge.svg)](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml)
+[![CI](https://github.com/SabahattinAkal/cnn-vision-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/SabahattinAkal/cnn-vision-lab/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16%2B-FF6F00)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)

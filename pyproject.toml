@@ -29,8 +29,8 @@ web = ["fastapi>=0.115,<1", "python-multipart>=0.0.9", "uvicorn[standard]>=0.30,
 cnn-vision-lab = "cnn_vision_lab.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs"
-Issues = "https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/issues"
+Homepage = "https://github.com/SabahattinAkal/cnn-vision-lab"
+Issues = "https://github.com/SabahattinAkal/cnn-vision-lab/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
