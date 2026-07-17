@@ -20,6 +20,7 @@ from cnn_vision_lab.inference import prepare_image, top_predictions
 app = FastAPI(title="CNN Vision Lab", version="1.0.0")
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "artifacts/model.keras"))
 METADATA_PATH = Path(os.getenv("MODEL_METADATA", "artifacts/metadata.json"))
+CALIBRATION_PATH = Path(os.getenv("MODEL_CALIBRATION", "artifacts/calibration.json"))
 
 
 HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -41,7 +42,8 @@ def load_runtime():
 
     model = tf.keras.models.load_model(MODEL_PATH)
     metadata = json.loads(METADATA_PATH.read_text(encoding="utf-8"))
-    return model, metadata
+    calibration = json.loads(CALIBRATION_PATH.read_text(encoding="utf-8")) if CALIBRATION_PATH.exists() else None
+    return model, metadata, calibration
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -61,11 +63,15 @@ async def predict(file: UploadFile = File(...)) -> dict[str, object]:
         raise HTTPException(status_code=413, detail="Image must be smaller than 10 MB")
     try:
         image = Image.open(BytesIO(payload)).convert("RGB")
-        model, metadata = load_runtime()
+        model, metadata, calibration = load_runtime()
     except (OSError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400 if isinstance(exc, OSError) else 503, detail=str(exc)) from exc
     batch = prepare_image(image, model)
     probabilities = model.predict(batch, verbose=0)[0]
+    if calibration:
+        from cnn_vision_lab.calibration import apply_temperature
+
+        probabilities = apply_temperature(probabilities[None, :], float(calibration["temperature"]))[0]
     heatmap, _ = make_gradcam_heatmap(model, batch)
     overlay = overlay_heatmap(image, heatmap)
     buffer = BytesIO()

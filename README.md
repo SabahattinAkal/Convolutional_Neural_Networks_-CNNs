@@ -3,6 +3,7 @@
 [![CI](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml/badge.svg)](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16%2B-FF6F00)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **Erasmus AI Rebuild Series — Original 2022, rebuilt 2026**
 
@@ -34,6 +35,24 @@ The committed report comes from an intentionally bounded Fashion-MNIST run, not 
 </p>
 
 For this held-out ankle-boot example, the model predicted `ankle boot` with `0.999814` confidence. That probability is a softmax score, not a calibrated real-world guarantee. The Grad-CAM overlay highlights the spatial features that most influenced the selected class. See the committed [metrics.json](assets/demo/metrics.json) and [prediction report](assets/demo/prediction.json).
+
+## Reliability and portable deployment
+
+Version 1.1 fits a scalar temperature on validation predictions and records negative log-likelihood (NLL) plus expected calibration error (ECE). The reference run selected temperature `1.0700`: validation NLL improved from `0.41162` to `0.41080`; ECE changed from `0.01962` to `0.02067`. Temperature is therefore selected for likelihood—not advertised as an ECE improvement.
+
+The complete [calibration report](assets/demo/calibration.json) is consumed automatically by the CLI and web app when present.
+
+```powershell
+# Export a dynamically quantized portable model
+cnn-vision-lab export `
+  --model-path artifacts\model.keras `
+  --output artifacts\model.tflite `
+  --quantization dynamic
+```
+
+A verified 319,168-byte TFLite artifact is included at [assets/models/fashion-mnist-custom-dynamic.tflite](assets/models/fashion-mnist-custom-dynamic.tflite). SHA-256: `39F1D6EE5595C0331F1B55558E57F6E711CE881C08447A94FF61A87F35FCEF08`.
+
+Transfer-learning runs can add a second low-learning-rate stage with `--fine-tune-epochs` and `--unfreeze-layers`; BatchNorm layers remain frozen to reduce small-batch instability. Read [MODEL_CARD.md](MODEL_CARD.md) before reuse.
 
 ## 2022 → 2026
 
@@ -129,9 +148,11 @@ src/cnn_vision_lab/
 ├── data.py          # datasets and reproducible train/validation/test splits
 ├── models.py        # custom CNN and MobileNetV2 transfer model
 ├── metrics.py       # class metrics and SVG confusion matrix
+├── calibration.py   # temperature scaling, NLL, ECE
+├── export.py        # TensorFlow Lite conversion
 ├── inference.py     # image preparation and top-k predictions
 ├── explain.py       # Grad-CAM and heatmap overlay
-└── cli.py           # train, predict, inspect commands
+└── cli.py           # train, predict, inspect, export commands
 app/main.py          # FastAPI inference demo
 tests/               # metrics, model, and explainability checks
 assets/demo/         # held-out sample, Grad-CAM, metrics, confusion matrix
@@ -156,3 +177,7 @@ Yeni sürüm gerçek bir CNN eğitim/değerlendirme hattı sunar: özel CNN ve t
 - Grad-CAM is a qualitative explanation and does not prove causal reasoning.
 - CPU training is supported but a GPU is recommended for the full transfer-learning run.
 - Real deployment requires domain-specific data, drift monitoring, and calibrated confidence thresholds.
+
+## Open-source use
+
+Released under the [MIT License](LICENSE). Contributions and responsible disclosure are documented in [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). The bundled model is educational and must not be used for safety-critical, biometric, medical, or autonomous decisions.

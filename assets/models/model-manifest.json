@@ -1,0 +1,13 @@
+{
+  "file": "fashion-mnist-custom-dynamic.tflite",
+  "format": "TensorFlow Lite",
+  "quantization": "dynamic",
+  "bytes": 319168,
+  "sha256": "39F1D6EE5595C0331F1B55558E57F6E711CE881C08447A94FF61A87F35FCEF08",
+  "dataset": "Fashion-MNIST",
+  "input_shape": [28, 28, 3],
+  "output_classes": 10,
+  "seed": 42,
+  "test_accuracy": 0.822,
+  "macro_f1": 0.816195
+}
