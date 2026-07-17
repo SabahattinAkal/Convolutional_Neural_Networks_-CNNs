@@ -1,0 +1,7 @@
+{
+  "temperature": 1.07004555,
+  "nll_before": 0.41161667,
+  "nll_after": 0.41080044,
+  "ece_before": 0.01961946,
+  "ece_after": 0.02067226
+}

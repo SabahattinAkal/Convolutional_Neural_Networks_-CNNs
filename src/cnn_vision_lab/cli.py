@@ -10,10 +10,12 @@ import numpy as np
 from PIL import Image
 
 from .data import load_dataset
+from .calibration import apply_temperature, fit_temperature
+from .export import export_tflite
 from .explain import make_gradcam_heatmap, overlay_heatmap
 from .inference import load_and_prepare, top_predictions
 from .metrics import classification_metrics, render_confusion_matrix_svg
-from .models import build_custom_cnn, build_transfer_model, compile_model, set_global_seed
+from .models import build_custom_cnn, build_transfer_model, compile_model, set_global_seed, unfreeze_transfer_backbone
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--test-limit", type=int)
     train.add_argument("--seed", type=int, default=42)
     train.add_argument("--transfer-weights", choices=["imagenet", "none"], default="imagenet")
+    train.add_argument("--fine-tune-epochs", type=int, default=0)
+    train.add_argument("--unfreeze-layers", type=int, default=20)
     train.add_argument("--output", type=Path, default=Path("artifacts"))
 
     predict = subcommands.add_parser("predict", help="classify one image with a saved model")
@@ -38,9 +42,15 @@ def build_parser() -> argparse.ArgumentParser:
     predict.add_argument("--metadata", type=Path, default=Path("artifacts/metadata.json"))
     predict.add_argument("--top-k", type=int, default=3)
     predict.add_argument("--gradcam", type=Path, default=Path("artifacts/gradcam.png"))
+    predict.add_argument("--calibration", type=Path, default=Path("artifacts/calibration.json"))
 
     inspect = subcommands.add_parser("inspect", help="inspect an image tensor without training")
     inspect.add_argument("image", type=Path)
+
+    export = subcommands.add_parser("export", help="convert a saved Keras model to TensorFlow Lite")
+    export.add_argument("--model-path", type=Path, default=Path("artifacts/model.keras"))
+    export.add_argument("--output", type=Path, default=Path("artifacts/model.tflite"))
+    export.add_argument("--quantization", choices=["float32", "dynamic"], default="dynamic")
     return parser
 
 
@@ -76,13 +86,36 @@ def _train(args: argparse.Namespace) -> int:
         callbacks=callbacks,
         verbose=2,
     )
+    history_payload = {key: [round(float(value), 8) for value in values] for key, values in history.history.items()}
+    if args.model == "transfer" and args.fine_tune_epochs > 0:
+        unfrozen = unfreeze_transfer_backbone(model, last_layers=args.unfreeze_layers)
+        compile_model(model, learning_rate=args.learning_rate * 0.1)
+        fine_history = model.fit(
+            bundle.train_images,
+            bundle.train_labels,
+            validation_data=(bundle.validation_images, bundle.validation_labels),
+            epochs=args.fine_tune_epochs,
+            batch_size=args.batch_size,
+            callbacks=[tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True)],
+            verbose=2,
+        )
+        for key, values in fine_history.history.items():
+            history_payload[f"fine_tune_{key}"] = [round(float(value), 8) for value in values]
+    else:
+        unfrozen = 0
+    validation_probabilities = model.predict(bundle.validation_images, batch_size=args.batch_size, verbose=0)
+    calibration = fit_temperature(bundle.validation_labels, validation_probabilities)
     probabilities = model.predict(bundle.test_images, batch_size=args.batch_size, verbose=0)
     metrics = classification_metrics(bundle.test_labels, probabilities, bundle.class_names)
+    calibrated_probabilities = apply_temperature(probabilities, calibration.temperature)
+    metrics["calibrated"] = classification_metrics(bundle.test_labels, calibrated_probabilities, bundle.class_names)
+    metrics["calibration"] = calibration.to_dict()
     model.save(args.output / "model.keras")
     (args.output / "history.json").write_text(
-        json.dumps({key: [round(float(value), 8) for value in values] for key, values in history.history.items()}, indent=2),
+        json.dumps(history_payload, indent=2),
         encoding="utf-8",
     )
+    (args.output / "calibration.json").write_text(json.dumps(calibration.to_dict(), indent=2), encoding="utf-8")
     (args.output / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     metadata = {
         "dataset": args.dataset,
@@ -91,6 +124,7 @@ def _train(args: argparse.Namespace) -> int:
         "input_shape": list(bundle.input_shape),
         "seed": args.seed,
         "tensorflow_version": tf.__version__,
+        "fine_tuned_layers": unfrozen,
     }
     (args.output / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     render_confusion_matrix_svg(np.asarray(metrics["confusion_matrix"]), bundle.class_names, args.output / "confusion_matrix.svg")
@@ -106,6 +140,9 @@ def _predict(args: argparse.Namespace) -> int:
     model = tf.keras.models.load_model(args.model_path)
     original, batch = load_and_prepare(args.image, model)
     probabilities = model.predict(batch, verbose=0)[0]
+    if args.calibration.exists():
+        calibration = json.loads(args.calibration.read_text(encoding="utf-8"))
+        probabilities = apply_temperature(probabilities[None, :], float(calibration["temperature"]))[0]
     heatmap, predicted_index = make_gradcam_heatmap(model, batch)
     overlay_heatmap(original, heatmap, args.gradcam)
     report = {
@@ -131,4 +168,11 @@ def main(argv: list[str] | None = None) -> int:
         return _train(args)
     if args.command == "predict":
         return _predict(args)
+    if args.command == "export":
+        import tensorflow as tf
+
+        model = tf.keras.models.load_model(args.model_path)
+        path = export_tflite(model, args.output, quantization=args.quantization)
+        print(json.dumps({"tflite": str(path), "bytes": path.stat().st_size, "quantization": args.quantization}, indent=2))
+        return 0
     return _inspect(args)

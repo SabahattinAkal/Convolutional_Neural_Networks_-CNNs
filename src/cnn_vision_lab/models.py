@@ -68,3 +68,28 @@ def compile_model(model, *, learning_rate: float = 1e-3):
         metrics=["accuracy"],
     )
     return model
+
+
+def unfreeze_transfer_backbone(model, *, last_layers: int = 20) -> int:
+    """Unfreeze the final non-BatchNorm layers of a nested transfer backbone."""
+
+    import tensorflow as tf
+
+    if last_layers < 1:
+        raise ValueError("last_layers must be positive")
+    backbones = [layer for layer in model.layers if isinstance(layer, tf.keras.Model)]
+    if not backbones:
+        raise ValueError("model does not contain a nested transfer-learning backbone")
+    backbone = backbones[-1]
+    backbone.trainable = True
+    for layer in backbone.layers:
+        layer.trainable = False
+    trainable = 0
+    for layer in reversed(backbone.layers):
+        if trainable >= last_layers:
+            break
+        if isinstance(layer, tf.keras.layers.BatchNormalization):
+            continue
+        layer.trainable = True
+        trainable += 1
+    return trainable
