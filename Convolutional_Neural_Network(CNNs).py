@@ -1,7 +1,7 @@
-import imageio
-import matplotlib.pyplot as plt
-#matplotlib inline
-# Read image
-im = imageio.imread("lena.png")
-print("Shape of the image tensor: {}".format(im.shape))
-plt.imshow(im)
+"""Backward-compatible entry point for CNN Vision Lab."""
+
+from cnn_vision_lab.cli import main
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
