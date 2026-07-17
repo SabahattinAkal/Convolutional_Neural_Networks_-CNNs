@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed confusion-matrix column labels by rendering them horizontally and wrapping compact compound names across two lines.
+
 ## 1.1.0 — 2026-07-17
 
 - Added validation-set temperature scaling with NLL and ECE reporting.
