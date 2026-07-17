@@ -8,6 +8,18 @@ from pathlib import Path
 import numpy as np
 
 
+def _column_label_lines(value: object) -> tuple[str, ...]:
+    """Split compact compound labels so they fit above one matrix cell."""
+
+    label = str(value)
+    for separator in ("/", " "):
+        if separator in label:
+            first, second = label.split(separator, maxsplit=1)
+            if first and second:
+                return first, second
+    return (label,)
+
+
 def confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, num_classes: int) -> np.ndarray:
     true = np.asarray(y_true, dtype=np.int64).reshape(-1)
     predicted = np.asarray(y_pred, dtype=np.int64).reshape(-1)
@@ -72,16 +84,16 @@ def render_confusion_matrix_svg(
     matrix = np.asarray(matrix)
     if matrix.shape != (len(class_names), len(class_names)):
         raise ValueError("matrix shape must match class_names")
-    cell = 62
+    cell = 64
     margin_left = 150
-    margin_top = 130
+    margin_top = 126
     width = margin_left + cell * len(class_names) + 24
     height = margin_top + cell * len(class_names) + 54
     maximum = max(1, int(matrix.max()))
     pieces = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         '<rect width="100%" height="100%" fill="#0f172a"/>',
-        '<style>text{font-family:system-ui,sans-serif;fill:#e2e8f0}.n{font-weight:700}.label{font-size:12px}</style>',
+        '<style>text{font-family:system-ui,sans-serif;fill:#e2e8f0}.n{font-weight:700}.label{font-size:12px}.column-label{font-size:11px;font-weight:600}</style>',
         f'<text x="{width / 2}" y="30" text-anchor="middle" font-size="20" font-weight="700">Confusion matrix</text>',
         f'<text x="{margin_left + cell * len(class_names) / 2}" y="58" text-anchor="middle" font-size="14">Predicted label</text>',
         f'<text x="18" y="{margin_top + cell * len(class_names) / 2}" transform="rotate(-90 18 {margin_top + cell * len(class_names) / 2})" text-anchor="middle" font-size="14">True label</text>',
@@ -89,7 +101,18 @@ def render_confusion_matrix_svg(
     for index, name in enumerate(class_names):
         safe = html.escape(str(name))
         x = margin_left + index * cell + cell / 2
-        pieces.append(f'<text class="label" x="{x}" y="{margin_top - 12}" text-anchor="end" transform="rotate(-38 {x} {margin_top - 12})">{safe}</text>')
+        column_lines = tuple(html.escape(line) for line in _column_label_lines(name))
+        if len(column_lines) == 1:
+            pieces.append(
+                f'<text class="column-label" x="{x}" y="{margin_top - 14}" text-anchor="middle">{column_lines[0]}</text>'
+            )
+        else:
+            pieces.append(
+                f'<text class="column-label" text-anchor="middle">'
+                f'<tspan x="{x}" y="{margin_top - 27}">{column_lines[0]}</tspan>'
+                f'<tspan x="{x}" dy="13">{column_lines[1]}</tspan>'
+                '</text>'
+            )
         y = margin_top + index * cell + cell / 2 + 4
         pieces.append(f'<text class="label" x="{margin_left - 10}" y="{y}" text-anchor="end">{safe}</text>')
     for row in range(len(class_names)):
