@@ -12,6 +12,9 @@ def find_last_feature_layer(model) -> str:
     """Return the last top-level layer producing a spatial feature map."""
 
     for layer in reversed(model.layers):
+        if layer.__class__.__name__ == "Conv2D":
+            return layer.name
+    for layer in reversed(model.layers):
         try:
             shape = tuple(layer.output.shape)
         except (AttributeError, TypeError):

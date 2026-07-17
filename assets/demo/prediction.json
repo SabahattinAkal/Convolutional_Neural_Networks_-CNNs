@@ -1,0 +1,23 @@
+{
+  "dataset": "fashion_mnist",
+  "sample_index_in_balanced_test_subset": 32,
+  "actual_class": "ankle boot",
+  "predicted_class": "ankle boot",
+  "top_predictions": [
+    {
+      "class_index": 9,
+      "label": "ankle boot",
+      "probability": 0.999814
+    },
+    {
+      "class_index": 7,
+      "label": "sneaker",
+      "probability": 0.00013
+    },
+    {
+      "class_index": 5,
+      "label": "sandal",
+      "probability": 0.000054
+    }
+  ]
+}

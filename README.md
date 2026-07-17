@@ -1,10 +1,39 @@
 # CNN Vision Lab
 
+[![CI](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml/badge.svg)](https://github.com/SabahattinAkal/Convolutional_Neural_Networks_-CNNs/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.16%2B-FF6F00)
+
 **Erasmus AI Rebuild Series — Original 2022, rebuilt 2026**
 
 This repository is a ground-up 2026 rebuild of an early image-loading exercise created during my high-school Erasmus program in 2022. The untouched seven-line implementation is preserved in the `archive/erasmus-2022` branch and the `erasmus-2022-original` tag.
 
 CNN Vision Lab is now a real, reproducible image-classification project: built-in datasets, a custom convolutional network, MobileNetV2 transfer learning, augmentation, early stopping, class-level metrics, an SVG confusion matrix, saved-model inference, Grad-CAM explanations, a browser demo, tests, Docker, and CI.
+
+## Verified experiment
+
+The committed report comes from an intentionally bounded Fashion-MNIST run, not from a claimed full-dataset benchmark:
+
+| Split / metric | Value |
+|---|---:|
+| Training subset after split | 4,250 images |
+| Validation subset | 750 images |
+| Held-out balanced test subset | 1,000 images |
+| Epochs | 12 |
+| Test accuracy | **82.20%** |
+| Macro F1 | **81.62%** |
+| Seed | 42 |
+
+![Fashion-MNIST confusion matrix](assets/demo/confusion-matrix.svg)
+
+### Explainable prediction
+
+<p align="center">
+  <img src="assets/demo/fashion-sample.png" alt="Fashion-MNIST ankle boot sample" width="240">
+  <img src="assets/demo/gradcam.png" alt="Grad-CAM heatmap over the ankle boot" width="240">
+</p>
+
+For this held-out ankle-boot example, the model predicted `ankle boot` with `0.999814` confidence. That probability is a softmax score, not a calibrated real-world guarantee. The Grad-CAM overlay highlights the spatial features that most influenced the selected class. See the committed [metrics.json](assets/demo/metrics.json) and [prediction report](assets/demo/prediction.json).
 
 ## 2022 → 2026
 
@@ -46,6 +75,20 @@ cnn-vision-lab train --dataset cifar10 --model transfer --epochs 12
 
 For a fully offline architecture smoke test, use `--transfer-weights none`.
 
+Reproduce the committed Fashion-MNIST report:
+
+```powershell
+cnn-vision-lab train `
+  --dataset fashion_mnist `
+  --model custom `
+  --epochs 12 `
+  --batch-size 64 `
+  --train-limit 5000 `
+  --test-limit 1000 `
+  --seed 42 `
+  --output artifacts-readme
+```
+
 ## Predict and explain
 
 ```powershell
@@ -77,6 +120,23 @@ Open `http://127.0.0.1:8000`; API documentation is at `/docs`. The container exp
 - Macro metrics prevent a large class from hiding poor minority-class performance.
 - The `--train-limit` option samples every class before filling the remainder.
 
+## Architecture and project map
+
+The custom network uses three two-convolution blocks, max pooling, light dropout, global average pooling, and a compact dense feature head. The transfer-learning option resizes inputs for a frozen ImageNet MobileNetV2 backbone.
+
+```text
+src/cnn_vision_lab/
+├── data.py          # datasets and reproducible train/validation/test splits
+├── models.py        # custom CNN and MobileNetV2 transfer model
+├── metrics.py       # class metrics and SVG confusion matrix
+├── inference.py     # image preparation and top-k predictions
+├── explain.py       # Grad-CAM and heatmap overlay
+└── cli.py           # train, predict, inspect commands
+app/main.py          # FastAPI inference demo
+tests/               # metrics, model, and explainability checks
+assets/demo/         # held-out sample, Grad-CAM, metrics, confusion matrix
+```
+
 Run tests with:
 
 ```powershell
@@ -88,7 +148,7 @@ python -m unittest discover -s tests -v
 
 Bu depo, 2022 yılında lise Erasmus programı sırasında yalnızca `lena.png` dosyasını açıp tensör boyutunu yazdıran çalışmanın 2026'da sıfırdan hazırlanmış modern sürümüdür. Orijinal kod `archive/erasmus-2022` dalında ve `erasmus-2022-original` etiketinde korunur.
 
-Yeni sürüm gerçek bir CNN eğitim/değerlendirme hattı sunar: özel CNN ve transfer learning, veri artırma, erken durdurma, precision/recall/F1, confusion matrix, kayıtlı modelle tahmin ve Grad-CAM açıklaması.
+Yeni sürüm gerçek bir CNN eğitim/değerlendirme hattı sunar: özel CNN ve transfer learning, veri artırma, erken durdurma, precision/recall/F1, confusion matrix, kayıtlı modelle tahmin ve Grad-CAM açıklaması. README'deki %82,20 test sonucu, seed `42` ile alınmış 5.000 eğitim ve 1.000 test örnekli sınırlı/tekrarlanabilir koşuya aittir; tam Fashion-MNIST benchmark sonucu gibi sunulmaz.
 
 ## Limitations
 
